@@ -270,9 +270,10 @@ function App() {
     setSelection(initial.selection);
     setPendingInvite(getPendingInvite());
     let alive = true;
-    void auth
-      .getUser()
-      .then(async currentUser => {
+    void api
+      .get<AuthUser>('/api/agency/session')
+      .then(async session => {
+        const currentUser = session.data;
         if (!alive) return;
         setUser(currentUser);
         setAuthReady(true);

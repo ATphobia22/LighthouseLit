@@ -1,0 +1,14 @@
+{
+  "methods": ["google", "apple", "x", "email"],
+  "headline": "Welcome to Lighthouse Lit",
+  "subtitle": "One Nation. Every Community. Every Opportunity.",
+  "style": {
+    "mode": "light",
+    "accentColor": "#315d4c",
+    "backgroundColor": "#f5f0e6",
+    "panelColor": "#fffdf8",
+    "textColor": "#142c43",
+    "fontFamily": "DM Sans, system-ui, sans-serif",
+    "borderRadius": 16
+  }
+}

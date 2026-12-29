@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Walk the Census geography ladder and keep one shared place",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "national state package index",
+      "2026 TIGERweb county equivalents",
+      "county subdivisions and places",
+      "shared geographic query state",
+      "cross-county place honesty"
+    ],
+    "description": "Verifies a resident can select a state, county, county subdivision and place, and that the selected geography remains visible when changing experiences.",
+    "steps": [
+      "Open Explore Places",
+      "Choose Indiana",
+      "Choose Posey County",
+      "Choose a county subdivision and an incorporated place",
+      "Open Find Funding and Community Beacons"
+    ],
+    "expected": "The selected state and county context remain visible across experiences. County subdivisions are county-scoped; incorporated places are identified as statewide geographies that may cross county boundaries."
+  },
+  {
+    "name": "Search current federal opportunities and the published state matrix",
+    "viewport": "desktop",
+    "covers": [
+      "live Grants.gov Search2",
+      "national and state grant matrix",
+      "official opportunity links",
+      "eligibility honesty"
+    ],
+    "description": "Verifies the funding experience returns live federal search results and published national or state records without claiming eligibility.",
+    "steps": [
+      "Open Find Funding",
+      "Choose disaster resilience and flood mitigation",
+      "Search official opportunities",
+      "Open an opportunity source link"
+    ],
+    "expected": "The page shows Grants.gov live results and/or a clear source-unavailable state, shows the published matrix separately, and states that eligibility and geographic fit must be confirmed in the current official notice."
+  },
+  {
+    "name": "Find local provider leads and preserve unknown availability",
+    "viewport": "mobile",
+    "covers": [
+      "ZIP-based community-provider registry",
+      "service search",
+      "provider trust language",
+      "unavailable and empty states"
+    ],
+    "description": "Verifies the provider search validates ZIP input and displays the source's trust and availability fields without presenting a directory match as a verified open service.",
+    "steps": [
+      "Open Find Help on a mobile viewport",
+      "Enter ZIP code 47620",
+      "Search for food assistance",
+      "Review a provider card or the no-match state"
+    ],
+    "expected": "A provider card or a clear no-match/error state is visible. Provider availability and eligibility are not presented as verified."
+  },
+  {
+    "name": "Keep agency records private and enforce organization-scoped access",
+    "viewport": "desktop",
+    "covers": [
+      "AppDeploy sign-in restoration",
+      "protected agency workspace",
+      "organization-scoped staff role",
+      "private database pipeline",
+      "no beneficiary case data"
+    ],
+    "description": "Verifies anonymous visitors cannot read agency records and authorized staff can read only the organization scope assigned to their role.",
+    "steps": [
+      "Open Agency Workspace while signed out",
+      "Verify that the private pipeline is not shown",
+      "Sign in as a staff member invited to one organization",
+      "Open the assigned organization workspace"
+    ],
+    "expected": "The signed-out view shows only the sign-in entry point. After sign-in, only the organization granted to the staff role is available; unassigned organization IDs are denied by the backend."
+  },
+  {
+    "name": "Create an agency workspace and invite a scoped colleague",
+    "viewport": "desktop",
+    "covers": [
+      "owner-only organization creation",
+      "administrator staff invitation",
+      "role-based invite acceptance",
+      "private grant pipeline create and update"
+    ],
+    "description": "Verifies the app owner can create an agency workspace, invite a staff member, and collaborate on grant-development items within that organization.",
+    "steps": [
+      "Sign in as the AppDeploy app owner",
+      "Create an organization named River County Community Agency",
+      "Add a grant-development pipeline item",
+      "Invite a staff member by email",
+      "Sign in as the invited staff member and accept the invitation",
+      "Open the same organization and update the pipeline stage"
+    ],
+    "expected": "The organization and pipeline item persist. The invited staff member receives only the organization-scoped staff role and can update items within that organization."
+  }
+]

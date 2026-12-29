@@ -1,0 +1,61 @@
+name: Source integrity
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "recovery/**"
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate package and acceptance contracts
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const tests = JSON.parse(fs.readFileSync('tests/tests.json', 'utf8'));
+          if (pkg.name !== 'lighthouse-lit') throw new Error('Unexpected package identity');
+          if (!Array.isArray(tests) || tests.length < 3) throw new Error('Acceptance suite is missing');
+          const names = new Set();
+          let sanityCount = 0;
+          for (const test of tests) {
+            for (const field of ['name', 'description', 'expected']) {
+              if (typeof test[field] !== 'string' || !test[field].trim()) {
+                throw new Error('Invalid acceptance test field: ' + field);
+              }
+            }
+            if (!['desktop', 'mobile'].includes(test.viewport)) {
+              throw new Error('Invalid viewport in ' + test.name);
+            }
+            if (!Array.isArray(test.covers) || test.covers.length === 0) {
+              throw new Error('Missing coverage map in ' + test.name);
+            }
+            if (!Array.isArray(test.steps) || test.steps.length === 0) {
+              throw new Error('Missing execution steps in ' + test.name);
+            }
+            if (names.has(test.name)) throw new Error('Duplicate acceptance test: ' + test.name);
+            names.add(test.name);
+            if (test.sanity === true) sanityCount += 1;
+          }
+          if (sanityCount !== 1) throw new Error('Exactly one sanity test is required');
+          for (const path of [
+            'src/App.tsx',
+            'src/index.css',
+            'src/main.tsx',
+            'backend/index.ts',
+            'backend/appdeploy-sdk.d.ts',
+            'backend/realtime.ts',
+            'backend/realtime-subscribers.ts'
+          ]) {
+            if (!fs.existsSync(path)) throw new Error('Required application source missing: ' + path);
+          }
+          console.log('Source integrity and acceptance contract passed.');
+          NODE

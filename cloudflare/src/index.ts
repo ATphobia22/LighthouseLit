@@ -34,7 +34,7 @@ function out(data:unknown,status=200,extra:Record<string,string>={}){return new 
 function error(message:string,status=400){return out({error:message},status);}
 function decode(v:string){const s=v.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));}
 async function claims(request:Request,env:Env):Promise<Claims|null>{
- const cookie=request.headers.get("Cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith("CF_Authorization="))?.slice(16);
+ const cookie=request.headers.get("Cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith("CF_Authorization="))?.slice("CF_Authorization=".length);
  const token=request.headers.get("Cf-Access-Jwt-Assertion")||cookie;if(!token)return null;
  const p=token.split(".");if(p.length!==3)return null;
  try{

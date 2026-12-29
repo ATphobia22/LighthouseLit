@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 type ApiOptions = { params?: Record<string, string | number | boolean | null | undefined> };
-type ApiResult<T = unknown> = { data: T; status: number };
+type ApiResult<T = any> = { data: T; status: number };
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const endpoint = supabaseUrl.replace(/\/$/, '') + '/functions/v1/lighthouse-api';
@@ -18,8 +18,8 @@ async function request<T>(method: string, path: string, body?: unknown, options?
   return { data: payload as T, status: response.status };
 }
 export const api = {
-  get<T = unknown>(path: string, options?: ApiOptions): Promise<ApiResult<T>> { return request<T>('GET', path, undefined, options); },
-  post<T = unknown>(path: string, body?: unknown): Promise<ApiResult<T>> { return request<T>('POST', path, body); },
-  put<T = unknown>(path: string, body?: unknown): Promise<ApiResult<T>> { return request<T>('PUT', path, body); },
-  delete<T = unknown>(path: string, options?: ApiOptions): Promise<ApiResult<T>> { return request<T>('DELETE', path, undefined, options); },
+  get<T = any>(path: string, options?: ApiOptions): Promise<ApiResult<T>> { return request<T>('GET', path, undefined, options); },
+  post<T = any>(path: string, body?: unknown): Promise<ApiResult<T>> { return request<T>('POST', path, body); },
+  put<T = any>(path: string, body?: unknown): Promise<ApiResult<T>> { return request<T>('PUT', path, body); },
+  delete<T = any>(path: string, options?: ApiOptions): Promise<ApiResult<T>> { return request<T>('DELETE', path, undefined, options); },
 };

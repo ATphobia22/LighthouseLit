@@ -50,10 +50,12 @@ jobs:
             'src/App.tsx',
             'src/index.css',
             'src/main.tsx',
-            'backend/index.ts',
-            'backend/appdeploy-sdk.d.ts',
-            'backend/realtime.ts',
-            'backend/realtime-subscribers.ts'
+            'src/lib/api.ts',
+            'src/lib/supabase.ts',
+            'src/lib/database.types.ts',
+            'supabase/migrations/20261229000100_initial_lighthouselit.sql',
+            'supabase/functions/lighthouse-api/index.ts',
+            'vercel.json'
           ]) {
             if (!fs.existsSync(path)) throw new Error('Required application source missing: ' + path);
           }

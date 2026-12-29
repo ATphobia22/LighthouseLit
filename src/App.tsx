@@ -5,7 +5,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { api, auth, invitesClient } from '@appdeploy/client';
+import { api } from './lib/api';
+import { supabase } from './lib/supabase';
 import {
   Anchor,
   ArrowRight,
@@ -27,7 +28,11 @@ import {
   X,
 } from 'lucide-react';
 
-type AuthUser = NonNullable<Awaited<ReturnType<typeof auth.getUser>>>;
+type AuthUser = { userId: string; email?: string; name?: string | null };
+function toAuthUser(user: { id: string; email?: string; user_metadata?: Record<string, unknown> }): AuthUser {
+  const name = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  return { userId: user.id, email: user.email, name: typeof name === 'string' ? name : null };
+}
 type StateOption = {
   code: string;
   name: string;
@@ -243,42 +248,38 @@ function App() {
     const initial = readHash();
     setActiveTab(initial.tab);
     setSelection(initial.selection);
-    setPendingInvite(invitesClient.getPendingCode() || '');
+    const inviteFromUrl = new URLSearchParams(window.location.search).get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('token') || '';
+    setPendingInvite(inviteFromUrl);
     let alive = true;
-    void auth
-      .getUser()
-      .then(async currentUser => {
-        if (!alive) return;
-        setUser(currentUser);
-        setAuthReady(true);
-        if (currentUser && invitesClient.getPendingCode()) {
-          try {
-            const code = invitesClient.getPendingCode();
-            if (code) {
-              await api.post('/api/agency/join', { code });
-              invitesClient.clearPendingCode();
-              setPendingInvite('');
-              setJoinMessage('Your agency invitation has been accepted.');
-              setActiveTab('workspace');
-            }
-          } catch (err) {
-            setJoinMessage(
-              err instanceof Error
-                ? err.message
-                : 'The invitation could not be accepted.'
-            );
-          }
+    void supabase.auth.getUser().then(async ({ data, error }) => {
+      if (!alive) return;
+      if (error) setAuthError(error.message);
+      const currentUser = data.user ? toAuthUser(data.user) : null;
+      setUser(currentUser);
+      setAuthReady(true);
+      if (currentUser && inviteFromUrl) {
+        try {
+          await api.post('/api/agency/join', { code: inviteFromUrl });
+          setPendingInvite('');
+          setJoinMessage('Your agency invitation has been accepted.');
+          setActiveTab('workspace');
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('invite');
+          window.history.replaceState(null, '', cleanUrl.toString());
+        } catch (err) {
+          setJoinMessage(err instanceof Error ? err.message : 'The invitation could not be accepted.');
         }
-      })
-      .catch((err: unknown) => {
-        if (!alive) return;
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Sign-in status could not be restored.'
-        );
-        setAuthReady(true);
-      });
+      }
+    }).catch((err: unknown) => {
+      if (!alive) return;
+      setAuthError(err instanceof Error ? err.message : 'Sign-in status could not be restored.');
+      setAuthReady(true);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      setUser(session?.user ? toAuthUser(session.user) : null);
+      setAuthReady(true);
+    });
     const onHash = () => {
       const next = readHash();
       setActiveTab(next.tab);
@@ -287,6 +288,7 @@ function App() {
     window.addEventListener('hashchange', onHash);
     return () => {
       alive = false;
+      authListener.subscription.unsubscribe();
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
@@ -340,7 +342,11 @@ function App() {
   async function signIn() {
     setAuthError('');
     try {
-      await auth.signInWithRedirect();
+      const email = window.prompt('Enter your agency email address to receive a secure sign-in link.')?.trim();
+      if (!email) return;
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname + window.location.search + window.location.hash } });
+      if (error) throw error;
+      setNotice('A secure sign-in link has been sent to your email.');
     } catch (err) {
       setAuthError(
         err instanceof Error
@@ -351,7 +357,8 @@ function App() {
   }
 
   async function signOut() {
-    await auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     setUser(null);
     setNotice('You have signed out.');
     setActiveTab('home');
@@ -1615,7 +1622,7 @@ function Workspace({
 
   async function loadTeam() {
     try {
-      const response = await api.get('/api/agency/team');
+      const response = await api.get('/api/agency/team', { params: { orgId: organizationId } });
       setTeam(
         response.data as {
           members?: Array<{

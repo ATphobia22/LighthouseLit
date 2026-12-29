@@ -13,6 +13,21 @@ type Claims={sub:string;email:string;name?:string;aud:string|string[];exp:number
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const stages=["watching","preparing","submitted","closed"];
+const STATE_FIPS:Record<string,string>={AL:"01",AK:"02",AZ:"04",AR:"05",CA:"06",CO:"08",CT:"09",DE:"10",DC:"11",FL:"12",GA:"13",HI:"15",ID:"16",IL:"17",IN:"18",IA:"19",KS:"20",KY:"21",LA:"22",ME:"23",MD:"24",MA:"25",MI:"26",MN:"27",MS:"28",MO:"29",MT:"30",NE:"31",NV:"32",NH:"33",NJ:"34",NM:"35",NY:"36",NC:"37",ND:"38",OH:"39",OK:"40",OR:"41",PA:"42",RI:"44",SC:"45",SD:"46",TN:"47",TX:"48",UT:"49",VT:"50",VA:"51",WA:"53",WV:"54",WI:"55",WY:"56",PR:"72"};
+async function tiger(service:string,layer:number,where:string,fields:string[]){
+ const items:Record<string,unknown>[]=[];
+ for(let page=0;page<8;page++){
+  const q=new URLSearchParams({where,outFields:fields.join(","),returnGeometry:"false",orderByFields:"NAME ASC",resultOffset:String(page*1000),resultRecordCount:"1000",f:"json"});
+  const response=await fetch("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/"+service+"/MapServer/"+layer+"/query?"+q.toString());
+  if(!response.ok)throw new Error("Census TIGERweb returned HTTP "+response.status);
+  const data=await response.json() as {features?:Array<{attributes?:Record<string,unknown>}>;exceededTransferLimit?:boolean;error?:{message?:string}};
+  if(data.error)throw new Error(data.error.message||"Census TIGERweb query failed");
+  const rows=(data.features||[]).map(x=>x.attributes||{});items.push(...rows);
+  if(!data.exceededTransferLimit&&rows.length<1000)break;
+ }
+ return items;
+}
+
 let keys:{expires:number;items:JsonWebKey[]}|null=null;
 const enc=new TextEncoder();
 function out(data:unknown,status=200,extra:Record<string,string>={}){return new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});}
@@ -113,7 +128,21 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
   let r:Response;
   if(url.pathname==="/health")r=out({ok:true,service:"lighthouse-lit-api",runtime:"cloudflare-workers",timestamp:new Date().toISOString()});
   else if(url.pathname==="/api/national/states"&&request.method==="GET")r=await proxy("/api/usa/states",request);
-  else if(url.pathname==="/api/national/counties"&&request.method==="GET")r=await proxy("/api/usa/counties",request);
+  else if(url.pathname==="/api/national/counties"&&request.method==="GET"){
+   const code=(url.searchParams.get("state")||"").toUpperCase(),fips=STATE_FIPS[code];
+   if(!fips)r=error("Select a valid state or jurisdiction.");
+   else {const rows=await tiger("State_County",1,"STATE='"+fips+"'",["GEOID","NAME","STATE","COUNTY"]);r=out({source:"U.S. Census Bureau TIGERweb State_County layer 1",vintage:"January 1, 2026",items:rows.map(x=>({geoid:String(x.GEOID||""),name:String(x.NAME||"Unnamed county equivalent"),stateFips:String(x.STATE||fips),countyFips:String(x.COUNTY||"")})).filter(x=>/^\\d{5}$/.test(x.geoid))});}
+  }
+  else if(url.pathname==="/api/national/places"&&request.method==="GET"){
+   const state=url.searchParams.get("state_fips")||"",county=url.searchParams.get("county_geoid")||"";
+   if(!/^\\d{2}$/.test(state)||!/^\\d{5}$/.test(county)||county.slice(0,2)!==state)r=error("Select a county within the selected state.");
+   else {
+    const countyWhere="STATE='"+state+"' AND COUNTY='"+county.slice(2)+"'",stateWhere="STATE='"+state+"'";
+    const [subs,places,cdps]=await Promise.all([tiger("Places_CouSub_ConCity_SubMCD",1,countyWhere,["GEOID","NAME","STATE","COUNTY","INTPTLAT","INTPTLON"]),tiger("Places_CouSub_ConCity_SubMCD",4,stateWhere,["GEOID","NAME","STATE","INTPTLAT","INTPTLON"]),tiger("Places_CouSub_ConCity_SubMCD",5,stateWhere,["GEOID","NAME","STATE","INTPTLAT","INTPTLON"])]);
+    const map=(x:Record<string,unknown>,type:string)=>({geoid:String(x.GEOID||""),name:String(x.NAME||"Unnamed geography"),type,stateFips:String(x.STATE||""),countyFips:x.COUNTY?String(x.COUNTY):null,latitude:x.INTPTLAT?String(x.INTPTLAT):null,longitude:x.INTPTLON?String(x.INTPTLON):null});
+    r=out({source:"U.S. Census Bureau TIGERweb",vintage:"January 1, 2026",countySubdivisions:subs.map(x=>map(x,"county_subdivision")),incorporatedPlaces:places.map(x=>map(x,"incorporated_place")),censusDesignatedPlaces:cdps.map(x=>map(x,"census_designated_place")),statewidePlaceScope:true,note:"County subdivisions are county-scoped. Incorporated places and Census-designated places are returned statewide because some cross county boundaries. Census does not define neighborhood or community-service boundaries."});
+   }
+  }
   else if(url.pathname==="/api/national/providers"&&request.method==="GET")r=/^\d{5}$/.test(url.searchParams.get("zip")||"")?await proxy("/api/community/providers",request):error("Enter a five-digit ZIP code.");
   else if(url.pathname==="/api/national/funding"&&request.method==="GET"){
    const q=(url.searchParams.get("q")||"community development").slice(0,100),state=url.searchParams.get("state")||"US";

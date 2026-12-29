@@ -6,5 +6,5 @@
  "workers_dev":true,
  "observability":{"enabled":true},
  "vars":{"ALLOWED_ORIGINS":"https://lighthouse-lit.vercel.app"},
- "d1_databases":[{"binding":"DB","database_name":"lighthouse-lit","database_id":"SET_DATABASE_ID","migrations_dir":"migrations"}]
+ "d1_databases":[{"binding":"DB","database_name":"lighthouse-lit","database_id":"00000000-0000-0000-0000-000000000000","migrations_dir":"migrations"}]
 }

@@ -1,0 +1,4 @@
+project_id = "akhndlqigaasrgnazfxu"
+
+[functions.lighthouse-api]
+verify_jwt = false

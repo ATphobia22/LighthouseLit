@@ -8,44 +8,48 @@ Lighthouse Lit is the resident-facing and agency-facing companion experience for
 
 ## Canonical source
 
-This repository, [ATphobia22/LighthouseLit](https://github.com/ATphobia22/LighthouseLit), is the canonical source of truth for application source, configuration, tests, data contracts, and documentation. Production currently runs at [Lighthouse Lit](https://lighthouse-lit-fiq70z.v2.appdeploy.ai/).
+This repository, https://github.com/ATphobia22/LighthouseLit, is the canonical source of truth for application source, configuration, tests, data contracts, and documentation.
 
-The deployed AppDeploy production source snapshot was imported into this repository. The deployed runtime remains online and was not overwritten by this import.
+The Vercel frontend and Cloudflare backend are separate deployments sourced from this repository. The earlier AppDeploy deployment remains separate and is not overwritten by this migration.
 
-## Application capabilities
+## Product capabilities
 
-- Welcome experience and action-oriented navigation without public aggregate KPI tiles.
+- Resident-first welcome experience and compassionate navigation without public aggregate KPI tiles.
 - Shared geographic query state persisted in the URL.
-- Census TIGERweb county, county-subdivision, incorporated-place, and Census-designated-place discovery.
-- Federal opportunity discovery through Grants.gov Search2 and the published national/state funding matrix.
+- U.S. Census Bureau TIGERweb county, county-subdivision, incorporated-place, and Census-designated-place discovery.
+- Federal funding discovery through Grants.gov Search2 and the published national/state matrix.
 - ZIP-based community-provider discovery with explicit verification and availability caveats.
-- Authenticated agency workspaces, organization-scoped staff roles, invitations, and persistent grant-development pipeline records.
-- Responsive layouts and a five-scenario product acceptance suite.
+- Private agency workspaces, organization-scoped staff membership, invitations, and persistent grant-development pipeline records.
+- Responsive React experience with a Vite production build.
 
-## Stack
+## Runtime architecture
 
-- React 19, TypeScript, Vite 8, Tailwind CSS 3.
-- AppDeploy-hosted frontend client and backend SDK.
-- AppDeploy authentication, role/invitation services, database, and realtime runtime.
-- U.S. Census Bureau TIGERweb and Grants.gov public search APIs.
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS | Public experience and agency UI |
+| Hosting | Vercel | Git-connected frontend build and deployment |
+| API | Cloudflare Workers | Public data proxy and authenticated agency API |
+| Database | Cloudflare D1 | Users, organizations, memberships, invitations, pipeline |
+| Identity | Cloudflare Access | Email identity, login, signed JWT assertion |
+| Geography | U.S. Census TIGERweb | National county and place hierarchy |
+| Funding | Grants.gov + national/state matrix | Opportunity discovery |
 
-## Important runtime boundary
+## Build and test
 
-The current source imports `@appdeploy/client` in the browser and `@appdeploy/sdk` in the backend. These are platform-provided runtime modules, not dependencies published in this repository's package manifest. The application therefore requires the AppDeploy runtime as currently implemented. A generic Vercel/static deployment is **not** a drop-in replacement: authentication, scoped authorization, persistence, invitation, realtime, and backend routes must first be ported to an explicitly selected runtime and verified. Do not remove or emulate these platform services with local-only mocks.
+Run npm install, npm run typecheck, and npm run build from the repository root.
 
-## Development and verification
+For the Worker, run npm install, npm run typecheck, and npx wrangler deploy --dry-run from cloudflare/.
 
-```sh
-npm install
-npm run typecheck
-npm run build
-```
+GitHub Actions runs the frontend typecheck/build, acceptance-scenario contract validation, source integrity, and Worker typecheck/bundle validation.
 
-The commands above require the AppDeploy-provided SDK type/runtime integration for a complete build. The production AppDeploy deployment has previously reported a successful TypeScript check and Vite production build. Repository CI validates source integrity and the acceptance-test contract; it does not claim that a portable Vercel deployment has been verified.
+## Deployment
 
-Product acceptance scenarios are in [tests/tests.json](tests/tests.json). These scenarios describe user-visible acceptance behavior; they are not a substitute for an executed browser E2E report.
+- Cloudflare backend setup: cloudflare/README.md
+- Deployment and release policy: DEPLOYMENT.md
+- Vercel project: connect this GitHub repository, use the repository root, npm install, npm run build, output directory dist.
+- Set Vercel environment variable VITE_API_BASE_URL to the deployed Worker origin.
 
-## Data integrity and trust
+## Data integrity and safety
 
 - TIGERweb county subdivisions are county-scoped; incorporated places and CDPs are returned statewide because some cross county boundaries.
 - Census does not define neighborhood or community-service boundaries.
@@ -53,6 +57,6 @@ Product acceptance scenarios are in [tests/tests.json](tests/tests.json). These 
 - Funding search results do not establish applicant eligibility or geographic fit.
 - Agency pipeline notes must not contain beneficiary personal, health, or identity information.
 
-## Production safety
+## Protected production boundary
 
-The existing Cloudflare Pages site [tri-state-grant-matrix.pages.dev](https://tri-state-grant-matrix.pages.dev/) is a separate application and is intentionally outside this repository import and deployment scope. Do not repoint, overwrite, or delete it.
+The existing Cloudflare Pages site https://tri-state-grant-matrix.pages.dev/ is a separate application and is intentionally outside this repository's deployment scope. Do not repoint, overwrite, or delete it.

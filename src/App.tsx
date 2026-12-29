@@ -253,7 +253,8 @@ function App() {
     let alive = true;
     void supabase.auth.getUser().then(async ({ data, error }) => {
       if (!alive) return;
-      if (error) setAuthError(error.message);
+      if (error && error.name !== 'AuthSessionMissingError') setAuthError(error.message);
+      else setAuthError('');
       const currentUser = data.user ? toAuthUser(data.user) : null;
       setUser(currentUser);
       setAuthReady(true);

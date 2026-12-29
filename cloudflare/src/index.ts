@@ -49,7 +49,11 @@ async function member(env:Env,u:User,org:string){return env.DB.prepare("SELECT r
 async function agency(request:Request,env:Env,url:URL){
  const u=await userFor(request,env);if(!u)return error("Sign in through the protected Cloudflare Access application.",401);
  const path=url.pathname,m=request.method;
- if(path==="/api/agency/session"&&m==="GET")return out({user:{userId:u.id,email:u.email,name:u.name,role:u.role}});
+ if(path==="/api/agency/session"&&m==="GET"){
+  const returnTo=url.searchParams.get("returnTo");
+  if(returnTo){try{const destination=new URL(returnTo);const allowed=env.ALLOWED_ORIGINS.split(",").map(v=>v.trim());if(allowed.includes(destination.origin))return Response.redirect(destination.toString(),302);}catch{return error("Invalid sign-in return URL.");}}
+  return out({user:{userId:u.id,email:u.email,name:u.name,role:u.role}});
+ }
  if(path==="/api/agency/organizations"&&m==="GET"){
   const r=await env.DB.prepare("SELECT o.id AS orgId,o.name,o.created_at AS createdAt,m.role FROM organizations o JOIN memberships m ON m.org_id=o.id WHERE m.user_id=? ORDER BY o.name").bind(u.id).all();return out({items:r.results||[]});
  }

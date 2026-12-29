@@ -27,7 +27,7 @@ The legacy AppDeploy production deployment remains separate during this migratio
 ## Runtime architecture
 
 - **Frontend:** React 19, TypeScript, Vite 8.
-- **Deployment target:** Vercel, linked to this repository.
+- **Deployment target:** Vercel (project creation and Git linking are pending Vercel account permission).
 - **Identity and data:** Supabase Auth and PostgreSQL.
 - **Authorization:** Postgres Row Level Security; service-role operations remain inside the Edge Function.
 - **API:** Supabase Edge Function `lighthouse-api`.

@@ -9,8 +9,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply lighthouse-lit --remote"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20261229.0",
     "typescript": "^5.7.0",
     "wrangler": "^4.0.0"
   }
-}\n
+}

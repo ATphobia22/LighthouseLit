@@ -6,8 +6,9 @@ export interface Env {
   ALLOWED_ORIGINS: string;
 }
 interface D1Result<T=Record<string,unknown>> { results?: T[]; }
-interface D1Statement { bind(...values:unknown[]): { first<T>():Promise<T|null>; all<T>():Promise<D1Result<T>>; run():Promise<unknown> }; }
-interface D1Database { prepare(sql:string):D1Statement; batch(statements:D1Statement[]):Promise<unknown[]>; }
+interface D1BoundStatement { first<T>():Promise<T|null>; all<T>():Promise<D1Result<T>>; run():Promise<unknown>; }
+interface D1Statement { bind(...values:unknown[]):D1BoundStatement; }
+interface D1Database { prepare(sql:string):D1Statement; batch(statements:D1BoundStatement[]):Promise<unknown[]>; }
 type User={id:string;email:string;name:string;role:string};
 type Claims={sub:string;email:string;name?:string;aud:string|string[];exp:number;iss:string;nbf?:number};
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
@@ -28,7 +29,8 @@ async function tiger(service:string,layer:number,where:string,fields:string[]){
  return items;
 }
 
-let keys:{expires:number;items:JsonWebKey[]}|null=null;
+type AccessJwk = JsonWebKey & { kid?: string };
+let keys:{expires:number;items:AccessJwk[]}|null=null;
 const enc=new TextEncoder();
 function out(data:unknown,status=200,extra:Record<string,string>={}){return new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});}
 function error(message:string,status=400){return out({error:message},status);}
@@ -44,7 +46,7 @@ async function claims(request:Request,env:Env):Promise<Claims|null>{
   if(h.alg!=="RS256"||c.iss!==issuer||c.exp<=Date.now()/1000||(c.nbf&&c.nbf>Date.now()/1000)||!(Array.isArray(c.aud)?c.aud:[c.aud]).includes(env.ACCESS_AUD))return null;
   if(!keys||keys.expires<Date.now()){
    const r=await fetch(issuer+"/cdn-cgi/access/certs");if(!r.ok)return null;
-   const j=await r.json() as {keys?:JsonWebKey[]};keys={items:j.keys||[],expires:Date.now()+300000};
+   const j=await r.json() as {keys?:AccessJwk[]};keys={items:j.keys||[],expires:Date.now()+300000};
   }
   const jwk=keys.items.find(k=>k.kid===h.kid);if(!jwk)return null;
   const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);

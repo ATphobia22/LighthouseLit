@@ -1695,9 +1695,9 @@ function Workspace({
       <div className="source-note">
         <LockKeyhole size={18} />
         <span>
-          Access is enforced on the server using AppDeploy authentication and
-          organization-scoped staff roles. A role shown in this interface is
-          never trusted by the backend.
+          Access is enforced by Supabase Auth and server-side organization
+          membership checks. A role shown in this interface is never trusted
+          by the backend.
         </span>
       </div>
       {error ? (

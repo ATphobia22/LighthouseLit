@@ -18,7 +18,7 @@ Separate Cloudflare Workers + D1 backend for the Vercel frontend. The existing C
    - `CLOUDFLARE_ACCESS_AUD`
    - `LIGHTHOUSE_OWNER_EMAIL`
    - `LIGHTHOUSE_VERCEL_ORIGIN` (exact Vercel origin)
-4. Merge the backend branch into `main`. The GitHub workflow provisions D1 if absent, applies migrations, installs Worker secrets, and deploys the API.
+4. Add repository variable `CLOUDFLARE_DEPLOY_ENABLED=true` only after all secrets are present. The GitHub workflow is gated and will skip deployment until this variable is true. Merge the backend branch into `main`; the workflow provisions D1 if absent, applies migrations, installs Worker secrets, and deploys the API.
 5. Set Vercel `VITE_API_BASE_URL` to the deployed `workers.dev` origin in Production, Preview, and Development, then redeploy.
 
 ## Local

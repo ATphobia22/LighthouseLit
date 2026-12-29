@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient, type User } from "npm:@supabase/supa
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const APP_URL = Deno.env.get("APP_URL") ?? "";
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://lighthouselit.vercel.app").replace(/\/+$/, "");
 const NATIONAL_BASE = "https://tri-state-grants-api.atphobia22.workers.dev";
 const TIGER_BASE = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb";
 const TIMEOUT_MS = 10000;

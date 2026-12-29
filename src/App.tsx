@@ -1638,7 +1638,7 @@ function Workspace({
 
   async function loadTeam() {
     try {
-      const response = await api.get('/api/agency/team');
+      const response = await api.get('/api/agency/team', { params: { orgId: organizationId } });
       setTeam(
         response.data as {
           members?: Array<{

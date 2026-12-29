@@ -27,7 +27,6 @@ import {
   X,
 } from 'lucide-react';
 
-type AuthUser = NonNullable<Awaited<ReturnType<typeof auth.getUser>>>;
 type StateOption = {
   code: string;
   name: string;
@@ -96,7 +95,6 @@ type GeoSelection = {
   place: string;
   community: string;
 };
-type ApiResponse<T> = { data: T };
 
 const STATE_OPTIONS: StateOption[] = [
   ['AL', 'Alabama', '01'],
@@ -256,7 +254,6 @@ function App() {
             const code = invitesClient.getPendingCode();
             if (code) {
               await api.post('/api/agency/join', { code });
-              invitesClient.clearPendingCode();
               setPendingInvite('');
               setJoinMessage('Your agency invitation has been accepted.');
               setActiveTab('workspace');

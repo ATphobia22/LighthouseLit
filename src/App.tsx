@@ -5,7 +5,34 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { api, auth, invitesClient } from '@appdeploy/client';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+type AuthUser = { userId: string; email: string; name?: string; role?: string };
+type ApiResponse<T> = { data: T };
+type RequestOptions = { params?: Record<string, string> };
+async function request<T>(method: string, path: string, payload?: unknown, options?: RequestOptions): Promise<ApiResponse<T>> {
+  const url = new URL(API_BASE_URL + path, window.location.origin);
+  Object.entries(options?.params || {}).forEach(([key, value]) => url.searchParams.set(key, value));
+  const response = await fetch(url.toString(), {
+    method,
+    credentials: 'include',
+    headers: payload === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || 'Request failed with HTTP ' + response.status);
+  return { data };
+}
+const api = {
+  get: <T = unknown>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
+  post: <T = unknown>(path: string, payload?: unknown) => request<T>('POST', path, payload),
+  put: <T = unknown>(path: string, payload?: unknown) => request<T>('PUT', path, payload),
+  delete: <T = unknown>(path: string, options?: RequestOptions) => request<T>('DELETE', path, undefined, options),
+};
+function getPendingInvite() {
+  const hashQuery = window.location.hash.split('?')[1] || '';
+  return new URLSearchParams(hashQuery).get('code') || new URLSearchParams(window.location.search).get('code') || '';
+}
+
 import {
   Anchor,
   ArrowRight,
@@ -241,7 +268,7 @@ function App() {
     const initial = readHash();
     setActiveTab(initial.tab);
     setSelection(initial.selection);
-    setPendingInvite(invitesClient.getPendingCode() || '');
+    setPendingInvite(getPendingInvite());
     let alive = true;
     void auth
       .getUser()
@@ -249,9 +276,9 @@ function App() {
         if (!alive) return;
         setUser(currentUser);
         setAuthReady(true);
-        if (currentUser && invitesClient.getPendingCode()) {
+        if (currentUser && getPendingInvite()) {
           try {
-            const code = invitesClient.getPendingCode();
+            const code = getPendingInvite();
             if (code) {
               await api.post('/api/agency/join', { code });
               setPendingInvite('');
@@ -337,7 +364,8 @@ function App() {
   async function signIn() {
     setAuthError('');
     try {
-      await auth.signInWithRedirect();
+      if (!API_BASE_URL) throw new Error('The Cloudflare API URL is not configured.');
+      window.location.assign(API_BASE_URL + '/api/agency/session?returnTo=' + encodeURIComponent(window.location.href));
     } catch (err) {
       setAuthError(
         err instanceof Error
@@ -348,10 +376,7 @@ function App() {
   }
 
   async function signOut() {
-    await auth.signOut();
-    setUser(null);
-    setNotice('You have signed out.');
-    setActiveTab('home');
+    window.location.assign(API_BASE_URL + '/cdn-cgi/access/logout?returnTo=' + encodeURIComponent(window.location.origin));
   }
 
   function navigate(tab: string) {
@@ -1684,9 +1709,7 @@ function Workspace({
       <div className="source-note">
         <LockKeyhole size={18} />
         <span>
-          Access is enforced on the server using AppDeploy authentication and
-          organization-scoped staff roles. A role shown in this interface is
-          never trusted by the backend.
+          Access is enforced by Cloudflare Access JWT validation and organization-scoped D1 membership checks. A role shown in this interface is never trusted by the backend.
         </span>
       </div>
       {error ? (

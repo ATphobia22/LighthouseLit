@@ -1,0 +1,22 @@
+name: Lighthouse Lit frontend CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Validate acceptance scenario contract
+        run: node -e "const fs=require('node:fs');const t=JSON.parse(fs.readFileSync('tests/tests.json','utf8'));if(!Array.isArray(t)||t.length<5)process.exit(1);console.log('Acceptance scenarios:',t.length)"

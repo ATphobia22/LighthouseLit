@@ -5,36 +5,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
-type AuthUser = { userId: string; email: string; name?: string; role?: string };
-type ApiResponse<T> = { data: T };
-type RequestOptions = { params?: Record<string, string> };
-async function request<T>(method: string, path: string, payload?: unknown, options?: RequestOptions): Promise<ApiResponse<T>> {
-  const url = new URL(API_BASE_URL + path, window.location.origin);
-  Object.entries(options?.params || {}).forEach(([key, value]) => url.searchParams.set(key, value));
-  const response = await fetch(url.toString(), {
-    method,
-    credentials: 'include',
-    headers: payload === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-  });
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) throw new Error('The API did not return JSON. Check Cloudflare Access and the API URL.');
-  const data = await response.json().catch(() => ({})) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error || 'Request failed with HTTP ' + response.status);
-  return { data };
-}
-const api = {
-  get: <T = any>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
-  post: <T = unknown>(path: string, payload?: unknown) => request<T>('POST', path, payload),
-  put: <T = unknown>(path: string, payload?: unknown) => request<T>('PUT', path, payload),
-  delete: <T = unknown>(path: string, options?: RequestOptions) => request<T>('DELETE', path, undefined, options),
-};
-function getPendingInvite() {
-  const hashQuery = window.location.hash.split('?')[1] || '';
-  return new URLSearchParams(hashQuery).get('code') || new URLSearchParams(window.location.search).get('code') || '';
-}
-
+import { api } from './lib/api';
+import { supabase } from './lib/supabase';
 import {
   Anchor,
   ArrowRight,
@@ -56,6 +28,11 @@ import {
   X,
 } from 'lucide-react';
 
+type AuthUser = { userId: string; email?: string; name?: string | null };
+function toAuthUser(user: { id: string; email?: string; user_metadata?: Record<string, unknown> }): AuthUser {
+  const name = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  return { userId: user.id, email: user.email, name: typeof name === 'string' ? name : null };
+}
 type StateOption = {
   code: string;
   name: string;
@@ -124,6 +101,7 @@ type GeoSelection = {
   place: string;
   community: string;
 };
+type ApiResponse<T> = { data: T };
 
 const STATE_OPTIONS: StateOption[] = [
   ['AL', 'Alabama', '01'],
@@ -270,42 +248,38 @@ function App() {
     const initial = readHash();
     setActiveTab(initial.tab);
     setSelection(initial.selection);
-    setPendingInvite(getPendingInvite());
+    const inviteFromUrl = new URLSearchParams(window.location.search).get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('token') || '';
+    setPendingInvite(inviteFromUrl);
     let alive = true;
-    void api
-      .get<AuthUser>('/api/agency/session')
-      .then(async session => {
-        const currentUser = session.data;
-        if (!alive) return;
-        setUser(currentUser);
-        setAuthReady(true);
-        if (currentUser && getPendingInvite()) {
-          try {
-            const code = getPendingInvite();
-            if (code) {
-              await api.post('/api/agency/join', { code });
-              setPendingInvite('');
-              setJoinMessage('Your agency invitation has been accepted.');
-              setActiveTab('workspace');
-            }
-          } catch (err) {
-            setJoinMessage(
-              err instanceof Error
-                ? err.message
-                : 'The invitation could not be accepted.'
-            );
-          }
+    void supabase.auth.getUser().then(async ({ data, error }) => {
+      if (!alive) return;
+      if (error) setAuthError(error.message);
+      const currentUser = data.user ? toAuthUser(data.user) : null;
+      setUser(currentUser);
+      setAuthReady(true);
+      if (currentUser && inviteFromUrl) {
+        try {
+          await api.post('/api/agency/join', { code: inviteFromUrl });
+          setPendingInvite('');
+          setJoinMessage('Your agency invitation has been accepted.');
+          setActiveTab('workspace');
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('invite');
+          window.history.replaceState(null, '', cleanUrl.toString());
+        } catch (err) {
+          setJoinMessage(err instanceof Error ? err.message : 'The invitation could not be accepted.');
         }
-      })
-      .catch((err: unknown) => {
-        if (!alive) return;
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Sign-in status could not be restored.'
-        );
-        setAuthReady(true);
-      });
+      }
+    }).catch((err: unknown) => {
+      if (!alive) return;
+      setAuthError(err instanceof Error ? err.message : 'Sign-in status could not be restored.');
+      setAuthReady(true);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      setUser(session?.user ? toAuthUser(session.user) : null);
+      setAuthReady(true);
+    });
     const onHash = () => {
       const next = readHash();
       setActiveTab(next.tab);
@@ -314,6 +288,7 @@ function App() {
     window.addEventListener('hashchange', onHash);
     return () => {
       alive = false;
+      authListener.subscription.unsubscribe();
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
@@ -367,8 +342,11 @@ function App() {
   async function signIn() {
     setAuthError('');
     try {
-      if (!API_BASE_URL) throw new Error('The Cloudflare API URL is not configured.');
-      window.location.assign(API_BASE_URL + '/api/agency/session?returnTo=' + encodeURIComponent(window.location.href));
+      const email = window.prompt('Enter your agency email address to receive a secure sign-in link.')?.trim();
+      if (!email) return;
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname + window.location.search + window.location.hash } });
+      if (error) throw error;
+      setNotice('A secure sign-in link has been sent to your email.');
     } catch (err) {
       setAuthError(
         err instanceof Error
@@ -379,7 +357,11 @@ function App() {
   }
 
   async function signOut() {
-    window.location.assign(API_BASE_URL + '/cdn-cgi/access/logout?returnTo=' + encodeURIComponent(window.location.origin));
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    setUser(null);
+    setNotice('You have signed out.');
+    setActiveTab('home');
   }
 
   function navigate(tab: string) {
@@ -1712,7 +1694,9 @@ function Workspace({
       <div className="source-note">
         <LockKeyhole size={18} />
         <span>
-          Access is enforced by Cloudflare Access JWT validation and organization-scoped D1 membership checks. A role shown in this interface is never trusted by the backend.
+          Access is enforced on the server using AppDeploy authentication and
+          organization-scoped staff roles. A role shown in this interface is
+          never trusted by the backend.
         </span>
       </div>
       {error ? (

@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - "recovery/**"
+      - "feature/supabase-backend-vercel"
 
 permissions:
   contents: read
@@ -50,10 +51,16 @@ jobs:
             'src/App.tsx',
             'src/index.css',
             'src/main.tsx',
-            'backend/index.ts',
-            'backend/appdeploy-sdk.d.ts',
-            'backend/realtime.ts',
-            'backend/realtime-subscribers.ts'
+            'src/lib/api.ts',
+            'src/lib/supabase.ts',
+            'src/lib/database.types.ts',
+            'supabase/migrations/20260425192243_create_game_tables.sql',
+            'supabase/migrations/20261229184020_initial_lighthouselit.sql',
+            'supabase/migrations/20261229185330_remove_empty_game_schema.sql',
+            'supabase/migrations/20261229185355_harden_function_search_paths.sql',
+            'supabase/migrations/20261229185629_remove_legacy_game_functions.sql',
+            'supabase/functions/lighthouse-api/index.ts',
+            'vercel.json'
           ]) {
             if (!fs.existsSync(path)) throw new Error('Required application source missing: ' + path);
           }

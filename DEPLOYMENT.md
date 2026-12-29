@@ -1,55 +1,50 @@
-# Lighthouse Lit deployment and source-of-truth policy
+# Deployment and source-of-truth policy
 
 ## Canonical repository
 
-https://github.com/ATphobia22/LighthouseLit is the canonical source for application code, schemas, migrations, data contracts, tests, and operational documentation.
+All application source, folders, configuration, data contracts, tests, migrations, and documentation are maintained in [ATphobia22/LighthouseLit](https://github.com/ATphobia22/LighthouseLit). AppDeploy's remote source snapshot is not an independent source of truth.
 
-## Deployment topology
+## Target architecture
 
-- Frontend: Vercel, connected to this repository's main branch.
-- Backend: Cloudflare Worker named lighthouse-lit-api.
-- Persistence: Cloudflare D1 database named lighthouse-lit.
-- Agency identity: Cloudflare Access protecting only the Worker's /api/agency/* path.
-- Public APIs: Census geography, Grants.gov, national funding matrix, and community-provider discovery.
+- **GitHub:** `ATphobia22/LighthouseLit` — canonical application source and migrations.
+- **Vercel:** separate `lighthouselit` project — React/Vite frontend deployment.
+- **Supabase:** project `LighthouseLit`, ref `akhndlqigaasrgnazfxu` — PostgreSQL, Auth, RLS, and Edge Functions.
 
-The old AppDeploy runtime remains online separately during migration. It is not the canonical runtime for new source changes.
+The Supabase project is active. The Lighthouse Lit schema migration is applied and verified. The `lighthouse-api` Edge Function is deployed. The frontend has been migrated in the GitHub branch `feature/supabase-backend-vercel`.
 
-## Cloudflare provisioning
+## Required Vercel configuration
 
-Follow cloudflare/README.md. The GitHub Actions workflow creates or locates D1, applies migrations, installs Cloudflare Access validation secrets, and deploys the Worker. It requires repository secrets for the scoped Cloudflare API token, account ID, Access team domain, Access AUD, owner email, and exact Vercel origin.
+- Framework preset: Vite.
+- Root directory: repository root.
+- Build command: `npm run build`.
+- Output directory: `dist`.
+- Install command: `npm install`.
+- Required browser environment variables in Development, Preview, and Production:
+  - `VITE_SUPABASE_URL=https://akhndlqigaasrgnazfxu.supabase.co`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY=<Supabase publishable key>`
 
-## Vercel configuration
+Never expose a Supabase service-role or secret key in Vercel frontend environment variables.
 
-- Framework: Vite
-- Root directory: repository root
-- Install command: npm install
-- Build command: npm run build
-- Output directory: dist
-- Environment: VITE_API_BASE_URL=https://lighthouse-lit-api.<account-subdomain>.workers.dev
+## Required Supabase configuration
 
-Set VITE_API_BASE_URL in Production, Preview, and Development after the Worker has been deployed. The Vercel deployment must not be promoted to production until the API origin is reachable and the Access-protected agency login path has been tested.
-
-## Security boundaries
-
-- Cloudflare Access must protect /api/agency/*; public discovery routes remain public.
-- The Worker validates the Access JWT signature, issuer, audience, and expiry.
-- D1 membership checks scope every agency workspace query and mutation to the authenticated user.
-- Invitations expire after seven days and are bound to the invited email.
-- Email delivery is not configured in this first backend cut; the API returns a single-use invitation URL for an authorized administrator to share.
-- Do not store beneficiary identity, health, or case-management information in the grant pipeline.
-- Configure and test D1 backup/restore procedures before operational production use.
+- Confirm Auth email delivery and allowed redirect URLs for the final Vercel origin.
+- Set Edge Function secret `APP_URL` to the final Vercel origin before issuing organization invitations.
+- Set the first platform administrator's `app_metadata.platform_role` to `platform_admin` through a trusted administrative operation. Do not use user-editable `user_metadata` for authorization.
+- Keep `lighthouse-api` gateway JWT verification disabled only because it includes public discovery routes; private agency endpoints verify the bearer token inside the function.
+- Preserve the RLS policies and keep invitations service-role-only.
 
 ## Release gates
 
-1. Frontend typecheck and Vite production build pass.
-2. Worker typecheck and Wrangler bundle validation pass.
-3. D1 migration applies successfully.
-4. Cloudflare Access policy and JWT verification pass.
-5. Public geography, funding, and provider endpoints return valid source-labelled responses.
-6. Agency owner, staff invitation, membership isolation, pipeline create/read/update, and unauthorized access tests pass.
-7. Vercel production deployment references the reviewed Git commit and configured Worker origin.
-8. Existing Cloudflare Pages site remains untouched.
+1. Review the feature branch and migration diff.
+2. Run GitHub Actions typecheck and production build.
+3. Create/link the separate Vercel project to this repository.
+4. Configure Vercel environment variables and the Supabase Auth redirect allowlist.
+5. Run public geography, funding, and provider endpoint tests.
+6. Test passwordless sign-in, invitation acceptance, organization isolation, team visibility, and pipeline CRUD with separate user accounts.
+7. Inspect function logs and Supabase security/performance/health advisors.
+8. Promote only the reviewed, tested commit to production.
+9. Keep the legacy AppDeploy deployment and [tri-state-grant-matrix.pages.dev](https://tri-state-grant-matrix.pages.dev/) separate until the cutover is explicitly approved.
 
-## Existing deployment
+## Current limitation
 
-The former AppDeploy deployment is retained separately during transition. No deployment step in this repository targets or changes https://tri-state-grant-matrix.pages.dev/.
+Vercel project creation was rejected by the connected Vercel account with HTTP 403 `forbidden` (project creation permission denied). No Vercel project or deployment was created. The existing Cloudflare Pages application remains untouched.

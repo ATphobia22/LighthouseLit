@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - "recovery/**"
+      - "feature/supabase-backend-vercel"
 
 permissions:
   contents: read

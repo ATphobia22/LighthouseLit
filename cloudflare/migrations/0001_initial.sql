@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('owner','admin','staff','user')),created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS organizations(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_by TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS memberships(org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL CHECK(role IN ('owner','admin','staff')),created_at TEXT NOT NULL,PRIMARY KEY(org_id,user_id));
+CREATE TABLE IF NOT EXISTS invitations(code TEXT PRIMARY KEY,org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,email TEXT NOT NULL,invited_by TEXT NOT NULL REFERENCES users(id),expires_at INTEGER NOT NULL,created_at INTEGER NOT NULL,accepted_at INTEGER);
+CREATE INDEX IF NOT EXISTS invitations_email_idx ON invitations(email,expires_at);
+CREATE TABLE IF NOT EXISTS pipeline(id TEXT PRIMARY KEY,org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,created_by TEXT NOT NULL REFERENCES users(id),title TEXT NOT NULL CHECK(length(title) BETWEEN 3 AND 120),status TEXT NOT NULL CHECK(status IN ('watching','preparing','submitted','closed')),deadline TEXT,notes TEXT NOT NULL DEFAULT '' CHECK(length(notes)<=1600),created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS pipeline_org_updated_idx ON pipeline(org_id,updated_at DESC);

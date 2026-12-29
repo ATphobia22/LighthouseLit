@@ -23,7 +23,7 @@ async function request<T>(method: string, path: string, payload?: unknown, optio
   return { data };
 }
 const api = {
-  get: <T = unknown>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
+  get: <T = any>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
   post: <T = unknown>(path: string, payload?: unknown) => request<T>('POST', path, payload),
   put: <T = unknown>(path: string, payload?: unknown) => request<T>('PUT', path, payload),
   delete: <T = unknown>(path: string, options?: RequestOptions) => request<T>('DELETE', path, undefined, options),

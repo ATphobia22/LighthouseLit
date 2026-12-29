@@ -290,39 +290,6 @@ function App() {
         window.setTimeout(() => { void acceptPendingInvite(currentUser); }, 0);
       }
     });
-      if (!alive) return;
-      if (error && error.name !== 'AuthSessionMissingError') setAuthError(error.message);
-      else setAuthError('');
-      const currentUser = data.user ? toAuthUser(data.user) : null;
-      setUser(currentUser);
-      setAuthReady(true);
-      if (currentUser && inviteFromUrl) {
-        try {
-          await api.post('/api/agency/join', { code: inviteFromUrl });
-          setPendingInvite('');
-          setJoinMessage('Your agency invitation has been accepted.');
-          setActiveTab('workspace');
-          const cleanUrl = new URL(window.location.href);
-          cleanUrl.searchParams.delete('invite');
-          window.history.replaceState(null, '', cleanUrl.toString());
-        } catch (err) {
-          setJoinMessage(err instanceof Error ? err.message : 'The invitation could not be accepted.');
-        }
-      }
-    }).catch((err: unknown) => {
-      if (!alive) return;
-      setAuthError(err instanceof Error ? err.message : 'Sign-in status could not be restored.');
-      setAuthReady(true);
-    });
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!alive) return;
-      const currentUser = session?.user ? toAuthUser(session.user) : null;
-      setUser(currentUser);
-      setAuthReady(true);
-      if (currentUser && inviteFromUrl) {
-        window.setTimeout(() => { void acceptPendingInvite(currentUser); }, 0);
-      }
-    });
     const onHash = () => {
       const next = readHash();
       setActiveTab(next.tab);
@@ -335,7 +302,6 @@ function App() {
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
-
   useEffect(() => {
     if (stateIndexStatus !== 'loading') return;
     let alive = true;

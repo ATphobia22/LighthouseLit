@@ -18,7 +18,9 @@ async function request<T>(method: string, path: string, payload?: unknown, optio
     headers: payload === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
-  const contentType = response.headers.get('content-type') || '';\n  if (!contentType.includes('application/json')) throw new Error('The API did not return JSON. Check Cloudflare Access and the API URL.');\n  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) throw new Error('The API did not return JSON. Check Cloudflare Access and the API URL.');
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || 'Request failed with HTTP ' + response.status);
   return { data };
 }

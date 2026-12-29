@@ -131,11 +131,11 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
   else if(url.pathname==="/api/national/counties"&&request.method==="GET"){
    const code=(url.searchParams.get("state")||"").toUpperCase(),fips=STATE_FIPS[code];
    if(!fips)r=error("Select a valid state or jurisdiction.");
-   else {const rows=await tiger("State_County",1,"STATE='"+fips+"'",["GEOID","NAME","STATE","COUNTY"]);r=out({source:"U.S. Census Bureau TIGERweb State_County layer 1",vintage:"January 1, 2026",items:rows.map(x=>({geoid:String(x.GEOID||""),name:String(x.NAME||"Unnamed county equivalent"),stateFips:String(x.STATE||fips),countyFips:String(x.COUNTY||"")})).filter(x=>/^\\d{5}$/.test(x.geoid))});}
+   else {const rows=await tiger("State_County",1,"STATE='"+fips+"'",["GEOID","NAME","STATE","COUNTY"]);r=out({source:"U.S. Census Bureau TIGERweb State_County layer 1",vintage:"January 1, 2026",items:rows.map(x=>({geoid:String(x.GEOID||""),name:String(x.NAME||"Unnamed county equivalent"),stateFips:String(x.STATE||fips),countyFips:String(x.COUNTY||"")})).filter(x=>/^\d{5}$/.test(x.geoid))});}
   }
   else if(url.pathname==="/api/national/places"&&request.method==="GET"){
    const state=url.searchParams.get("state_fips")||"",county=url.searchParams.get("county_geoid")||"";
-   if(!/^\\d{2}$/.test(state)||!/^\\d{5}$/.test(county)||county.slice(0,2)!==state)r=error("Select a county within the selected state.");
+   if(!/^\d{2}$/.test(state)||!/^\d{5}$/.test(county)||county.slice(0,2)!==state)r=error("Select a county within the selected state.");
    else {
     const countyWhere="STATE='"+state+"' AND COUNTY='"+county.slice(2)+"'",stateWhere="STATE='"+state+"'";
     const [subs,places,cdps]=await Promise.all([tiger("Places_CouSub_ConCity_SubMCD",1,countyWhere,["GEOID","NAME","STATE","COUNTY","INTPTLAT","INTPTLON"]),tiger("Places_CouSub_ConCity_SubMCD",4,stateWhere,["GEOID","NAME","STATE","INTPTLAT","INTPTLON"]),tiger("Places_CouSub_ConCity_SubMCD",5,stateWhere,["GEOID","NAME","STATE","INTPTLAT","INTPTLON"])]);

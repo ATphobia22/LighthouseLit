@@ -8,9 +8,9 @@ Lighthouse Lit is the resident-facing and agency-facing companion experience for
 
 ## Canonical source
 
-This repository, [ATphobia22/LighthouseLit](https://github.com/ATphobia22/LighthouseLit), is the canonical source of truth for application source, configuration, tests, data contracts, and documentation. Production currently runs at [Lighthouse Lit](https://lighthouse-lit-fiq70z.v2.appdeploy.ai/).
+This repository, [ATphobia22/LighthouseLit](https://github.com/ATphobia22/LighthouseLit), is the canonical source of truth for application source, configuration, tests, data contracts, migrations, and documentation.
 
-The deployed AppDeploy production source snapshot was imported into this repository. The deployed runtime remains online and was not overwritten by this import.
+The legacy AppDeploy production deployment remains separate during this migration and is not the canonical source. The Cloudflare Pages application at [tri-state-grant-matrix.pages.dev](https://tri-state-grant-matrix.pages.dev/) is also separate and must remain untouched.
 
 ## Application capabilities
 
@@ -19,21 +19,25 @@ The deployed AppDeploy production source snapshot was imported into this reposit
 - Census TIGERweb county, county-subdivision, incorporated-place, and Census-designated-place discovery.
 - Federal opportunity discovery through Grants.gov Search2 and the published national/state funding matrix.
 - ZIP-based community-provider discovery with explicit verification and availability caveats.
-- Authenticated agency workspaces, organization-scoped staff roles, invitations, and persistent grant-development pipeline records.
+- Supabase Auth passwordless email sign-in.
+- Supabase PostgreSQL agency organizations, memberships, invitations, and grant-development pipeline records protected by RLS.
+- Supabase Edge Function API for national-source proxying and privileged agency invitation/team operations.
 - Responsive layouts and a five-scenario product acceptance suite.
 
-## Stack
+## Runtime architecture
 
-- React 19, TypeScript, Vite 8, Tailwind CSS 3.
-- AppDeploy-hosted frontend client and backend SDK.
-- AppDeploy authentication, role/invitation services, database, and realtime runtime.
-- U.S. Census Bureau TIGERweb and Grants.gov public search APIs.
+- **Frontend:** React 19, TypeScript, Vite 8.
+- **Deployment target:** Vercel, linked to this repository.
+- **Identity and data:** Supabase Auth and PostgreSQL.
+- **Authorization:** Postgres Row Level Security; service-role operations remain inside the Edge Function.
+- **API:** Supabase Edge Function `lighthouse-api`.
+- **Authoritative sources:** U.S. Census Bureau TIGERweb, Grants.gov, and the national i-CARE data service.
 
-## Important runtime boundary
+The browser uses only the Supabase project URL and publishable key. The Supabase service-role key must never be added to Vercel client environment variables or committed to this repository.
 
-The current source imports `@appdeploy/client` in the browser and `@appdeploy/sdk` in the backend. These are platform-provided runtime modules, not dependencies published in this repository's package manifest. The application therefore requires the AppDeploy runtime as currently implemented. A generic Vercel/static deployment is **not** a drop-in replacement: authentication, scoped authorization, persistence, invitation, realtime, and backend routes must first be ported to an explicitly selected runtime and verified. Do not remove or emulate these platform services with local-only mocks.
+## Development
 
-## Development and verification
+Copy `.env.example` to `.env.local` and set the Supabase project URL and publishable key. Then run:
 
 ```sh
 npm install
@@ -41,9 +45,17 @@ npm run typecheck
 npm run build
 ```
 
-The commands above require the AppDeploy-provided SDK type/runtime integration for a complete build. The production AppDeploy deployment has previously reported a successful TypeScript check and Vite production build. Repository CI validates source integrity and the acceptance-test contract; it does not claim that a portable Vercel deployment has been verified.
+GitHub Actions runs the source-integrity checks and the TypeScript/Vite production build on pull requests and pushes to the migration branch and main.
 
-Product acceptance scenarios are in [tests/tests.json](tests/tests.json). These scenarios describe user-visible acceptance behavior; they are not a substitute for an executed browser E2E report.
+## Database and Edge Function
+
+- Project ref: `akhndlqigaasrgnazfxu`.
+- Migration: `supabase/migrations/20261229000100_initial_lighthouselit.sql`.
+- Edge Function: `supabase/functions/lighthouse-api/index.ts`.
+- Function JWT verification is disabled at the gateway because national discovery routes are public; every agency route independently validates the caller's Supabase access token and enforces user-scoped RLS or explicit organization-admin checks.
+- Set the Edge Function secret `APP_URL` to the actual Vercel application origin before enabling invitation redirects.
+
+The project already contained an unrelated, empty game schema and migration before Lighthouse Lit was added. Those tables and their migration were preserved. Do not drop them as part of this application rollout.
 
 ## Data integrity and trust
 
@@ -53,6 +65,6 @@ Product acceptance scenarios are in [tests/tests.json](tests/tests.json). These 
 - Funding search results do not establish applicant eligibility or geographic fit.
 - Agency pipeline notes must not contain beneficiary personal, health, or identity information.
 
-## Production safety
+## Release safety
 
-The existing Cloudflare Pages site [tri-state-grant-matrix.pages.dev](https://tri-state-grant-matrix.pages.dev/) is a separate application and is intentionally outside this repository import and deployment scope. Do not repoint, overwrite, or delete it.
+Do not mark the migration complete until the Vercel project is created and linked to this repository, its environment variables are configured, the production build succeeds, authentication redirects are tested, and public and private API paths pass browser acceptance tests.

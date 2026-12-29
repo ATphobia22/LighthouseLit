@@ -2,35 +2,49 @@
 
 ## Canonical repository
 
-All application source, folders, configuration, data contracts, tests, and documentation are maintained in this repository. AppDeploy's remote source snapshot is a production runtime snapshot, not an independent canonical source.
+All application source, folders, configuration, data contracts, tests, migrations, and documentation are maintained in [ATphobia22/LighthouseLit](https://github.com/ATphobia22/LighthouseLit). AppDeploy's remote source snapshot is not an independent source of truth.
 
-## Current production runtime
+## Target architecture
 
-- App: Lighthouse Lit
-- AppDeploy ID: `lighthouse-lit-fiq70z`
-- Production URL: https://lighthouse-lit-fiq70z.v2.appdeploy.ai/
-- Imported source snapshot: AppDeploy production version `1798566375711`
+- **GitHub:** `ATphobia22/LighthouseLit` — canonical application source and migrations.
+- **Vercel:** separate `lighthouselit` project — React/Vite frontend deployment.
+- **Supabase:** project `LighthouseLit`, ref `akhndlqigaasrgnazfxu` — PostgreSQL, Auth, RLS, and Edge Functions.
 
-## Runtime compatibility
+The Supabase project is active. The Lighthouse Lit schema migration is applied and verified. The `lighthouse-api` Edge Function is deployed. The frontend has been migrated in the GitHub branch `feature/supabase-backend-vercel`.
 
-The current application uses AppDeploy-injected modules:
+## Required Vercel configuration
 
-- Frontend: `@appdeploy/client`
-- Backend: `@appdeploy/sdk`
+- Framework preset: Vite.
+- Root directory: repository root.
+- Build command: `npm run build`.
+- Output directory: `dist`.
+- Install command: `npm install`.
+- Required browser environment variables in Development, Preview, and Production:
+  - `VITE_SUPABASE_URL=https://akhndlqigaasrgnazfxu.supabase.co`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY=<Supabase publishable key>`
 
-The backend also relies on AppDeploy authentication, roles, invitation lifecycle, database, and realtime APIs. These are material runtime contracts. A generic Vercel deployment cannot preserve these capabilities merely by changing the build command.
+Never expose a Supabase service-role or secret key in Vercel frontend environment variables.
 
-Before enabling a different deployment target, implement and test a compatible backend/auth/database adapter or retain AppDeploy as the execution runtime. Never replace protected organization-scoped persistence with localStorage, mocks, or an unauthenticated endpoint.
+## Required Supabase configuration
 
-## Release procedure
+- Confirm Auth email delivery and allowed redirect URLs for the final Vercel origin.
+- Set Edge Function secret `APP_URL` to the final Vercel origin before issuing organization invitations.
+- Set the first platform administrator's `app_metadata.platform_role` to `platform_admin` through a trusted administrative operation. Do not use user-editable `user_metadata` for authorization.
+- Keep `lighthouse-api` gateway JWT verification disabled only because it includes public discovery routes; private agency endpoints verify the bearer token inside the function.
+- Preserve the RLS policies and keep invitations service-role-only.
 
-1. Review the GitHub diff and acceptance scenarios.
-2. Run the production-compatible typecheck and build in the target runtime.
-3. Execute the user-visible geography, funding, provider, agency authorization, invitation, and persistence acceptance tests.
-4. Inspect frontend, network, and backend errors.
-5. Confirm the deployed version corresponds to the reviewed Git commit.
-6. Keep the separate Cloudflare Pages site untouched.
+## Release gates
 
-## Protected deployment
+1. Review the feature branch and migration diff.
+2. Run GitHub Actions typecheck and production build.
+3. Create/link the separate Vercel project to this repository.
+4. Configure Vercel environment variables and the Supabase Auth redirect allowlist.
+5. Run public geography, funding, and provider endpoint tests.
+6. Test passwordless sign-in, invitation acceptance, organization isolation, team visibility, and pipeline CRUD with separate user accounts.
+7. Inspect function logs and Supabase security/performance/health advisors.
+8. Promote only the reviewed, tested commit to production.
+9. Keep the legacy AppDeploy deployment and [tri-state-grant-matrix.pages.dev](https://tri-state-grant-matrix.pages.dev/) separate until the cutover is explicitly approved.
 
-The existing site https://tri-state-grant-matrix.pages.dev/ must not be modified by Lighthouse Lit repository or deployment work. Use a separate application and deployment target.
+## Current limitation
+
+Vercel project creation was rejected by the connected Vercel account with HTTP 403 `forbidden` (project creation permission denied). No Vercel project or deployment was created. The existing Cloudflare Pages application remains untouched.

@@ -1,0 +1,27 @@
+name: Lighthouse Lit Cloudflare Worker CI
+on:
+  pull_request:
+    branches: [main]
+    paths: ["cloudflare/**", ".github/workflows/cloudflare-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["cloudflare/**", ".github/workflows/cloudflare-ci.yml"]
+permissions:
+  contents: read
+jobs:
+  verify-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        working-directory: cloudflare
+        run: npm install --no-audit --no-fund
+      - name: Typecheck Worker
+        working-directory: cloudflare
+        run: npm run typecheck
+      - name: Bundle Worker without publishing
+        working-directory: cloudflare
+        run: npx wrangler deploy --dry-run --outdir /tmp/lighthouse-lit-worker

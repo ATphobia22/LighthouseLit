@@ -1,36 +1,55 @@
-# Deployment and source-of-truth policy
+# Lighthouse Lit deployment and source-of-truth policy
 
 ## Canonical repository
 
-All application source, folders, configuration, data contracts, tests, and documentation are maintained in this repository. AppDeploy's remote source snapshot is a production runtime snapshot, not an independent canonical source.
+https://github.com/ATphobia22/LighthouseLit is the canonical source for application code, schemas, migrations, data contracts, tests, and operational documentation.
 
-## Current production runtime
+## Deployment topology
 
-- App: Lighthouse Lit
-- AppDeploy ID: `lighthouse-lit-fiq70z`
-- Production URL: https://lighthouse-lit-fiq70z.v2.appdeploy.ai/
-- Imported source snapshot: AppDeploy production version `1798566375711`
+- Frontend: Vercel, connected to this repository's main branch.
+- Backend: Cloudflare Worker named lighthouse-lit-api.
+- Persistence: Cloudflare D1 database named lighthouse-lit.
+- Agency identity: Cloudflare Access protecting only the Worker's /api/agency/* path.
+- Public APIs: Census geography, Grants.gov, national funding matrix, and community-provider discovery.
 
-## Runtime compatibility
+The old AppDeploy runtime remains online separately during migration. It is not the canonical runtime for new source changes.
 
-The current application uses AppDeploy-injected modules:
+## Cloudflare provisioning
 
-- Frontend: `@appdeploy/client`
-- Backend: `@appdeploy/sdk`
+Follow cloudflare/README.md. The GitHub Actions workflow creates or locates D1, applies migrations, installs Cloudflare Access validation secrets, and deploys the Worker. It requires repository secrets for the scoped Cloudflare API token, account ID, Access team domain, Access AUD, owner email, and exact Vercel origin.
 
-The backend also relies on AppDeploy authentication, roles, invitation lifecycle, database, and realtime APIs. These are material runtime contracts. A generic Vercel deployment cannot preserve these capabilities merely by changing the build command.
+## Vercel configuration
 
-Before enabling a different deployment target, implement and test a compatible backend/auth/database adapter or retain AppDeploy as the execution runtime. Never replace protected organization-scoped persistence with localStorage, mocks, or an unauthenticated endpoint.
+- Framework: Vite
+- Root directory: repository root
+- Install command: npm install
+- Build command: npm run build
+- Output directory: dist
+- Environment: VITE_API_BASE_URL=https://lighthouse-lit-api.<account-subdomain>.workers.dev
 
-## Release procedure
+Set VITE_API_BASE_URL in Production, Preview, and Development after the Worker has been deployed. The Vercel deployment must not be promoted to production until the API origin is reachable and the Access-protected agency login path has been tested.
 
-1. Review the GitHub diff and acceptance scenarios.
-2. Run the production-compatible typecheck and build in the target runtime.
-3. Execute the user-visible geography, funding, provider, agency authorization, invitation, and persistence acceptance tests.
-4. Inspect frontend, network, and backend errors.
-5. Confirm the deployed version corresponds to the reviewed Git commit.
-6. Keep the separate Cloudflare Pages site untouched.
+## Security boundaries
 
-## Protected deployment
+- Cloudflare Access must protect /api/agency/*; public discovery routes remain public.
+- The Worker validates the Access JWT signature, issuer, audience, and expiry.
+- D1 membership checks scope every agency workspace query and mutation to the authenticated user.
+- Invitations expire after seven days and are bound to the invited email.
+- Email delivery is not configured in this first backend cut; the API returns a single-use invitation URL for an authorized administrator to share.
+- Do not store beneficiary identity, health, or case-management information in the grant pipeline.
+- Configure and test D1 backup/restore procedures before operational production use.
 
-The existing site https://tri-state-grant-matrix.pages.dev/ must not be modified by Lighthouse Lit repository or deployment work. Use a separate application and deployment target.
+## Release gates
+
+1. Frontend typecheck and Vite production build pass.
+2. Worker typecheck and Wrangler bundle validation pass.
+3. D1 migration applies successfully.
+4. Cloudflare Access policy and JWT verification pass.
+5. Public geography, funding, and provider endpoints return valid source-labelled responses.
+6. Agency owner, staff invitation, membership isolation, pipeline create/read/update, and unauthorized access tests pass.
+7. Vercel production deployment references the reviewed Git commit and configured Worker origin.
+8. Existing Cloudflare Pages site remains untouched.
+
+## Existing deployment
+
+The former AppDeploy deployment is retained separately during transition. No deployment step in this repository targets or changes https://tri-state-grant-matrix.pages.dev/.

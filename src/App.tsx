@@ -251,7 +251,45 @@ function App() {
     const inviteFromUrl = new URLSearchParams(window.location.search).get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('token') || '';
     setPendingInvite(inviteFromUrl);
     let alive = true;
+    let inviteAcceptanceStarted = false;
+    const acceptPendingInvite = async (currentUser: AuthUser | null) => {
+      if (!alive || !currentUser || !inviteFromUrl || inviteAcceptanceStarted) return;
+      inviteAcceptanceStarted = true;
+      try {
+        await api.post('/api/agency/join', { code: inviteFromUrl });
+        setPendingInvite('');
+        setJoinMessage('Your agency invitation has been accepted.');
+        setActiveTab('workspace');
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('invite');
+        window.history.replaceState(null, '', cleanUrl.toString());
+      } catch (err) {
+        inviteAcceptanceStarted = false;
+        setJoinMessage(err instanceof Error ? err.message : 'The invitation could not be accepted.');
+      }
+    };
     void supabase.auth.getUser().then(async ({ data, error }) => {
+      if (!alive) return;
+      if (error && error.name !== 'AuthSessionMissingError') setAuthError(error.message);
+      else setAuthError('');
+      const currentUser = data.user ? toAuthUser(data.user) : null;
+      setUser(currentUser);
+      setAuthReady(true);
+      await acceptPendingInvite(currentUser);
+    }).catch((err: unknown) => {
+      if (!alive) return;
+      setAuthError(err instanceof Error ? err.message : 'Sign-in status could not be restored.');
+      setAuthReady(true);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      const currentUser = session?.user ? toAuthUser(session.user) : null;
+      setUser(currentUser);
+      setAuthReady(true);
+      if (currentUser && inviteFromUrl) {
+        window.setTimeout(() => { void acceptPendingInvite(currentUser); }, 0);
+      }
+    });
       if (!alive) return;
       if (error && error.name !== 'AuthSessionMissingError') setAuthError(error.message);
       else setAuthError('');
@@ -278,8 +316,12 @@ function App() {
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
-      setUser(session?.user ? toAuthUser(session.user) : null);
+      const currentUser = session?.user ? toAuthUser(session.user) : null;
+      setUser(currentUser);
       setAuthReady(true);
+      if (currentUser && inviteFromUrl) {
+        window.setTimeout(() => { void acceptPendingInvite(currentUser); }, 0);
+      }
     });
     const onHash = () => {
       const next = readHash();
